@@ -1,0 +1,30 @@
+name: Terraform CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.5
+
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init and validate per stack
+        run: |
+          set -euo pipefail
+          while IFS= read -r stack_dir; do
+            echo "Validating ${stack_dir}"
+            terraform -chdir="${stack_dir}" init -backend=false
+            terraform -chdir="${stack_dir}" validate
+          done < <(find stacks -mindepth 3 -maxdepth 3 -type d)
